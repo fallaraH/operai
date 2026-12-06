@@ -56,7 +56,7 @@ const ROTEIROS: Record<string, ChipBase[]> = {
     { id: "novo-venda", tipo: "novo", rotulo: "Produto novo (venda)", texto: "Vendi 3 pacotes de pipoca por 12 reais" },
     { id: "novo-compra", tipo: "novo", rotulo: "Produto novo (compra)", texto: "Comprei 20 pacotes de bala por 40 reais" },
     { id: "perda", tipo: "perda", rotulo: "Leite vencido", texto: "Perdi 4 leites Piracanjuba vencidos" },
-    { id: "despesa", tipo: "despesa", rotulo: "Conta de luz", texto: "Paguei 460 reais de luz" },
+    { id: "despesa", tipo: "despesa", rotulo: "Conta de luz", texto: "Paguei 160 reais de luz" },
   ],
 };
 
