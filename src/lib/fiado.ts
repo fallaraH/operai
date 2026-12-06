@@ -52,7 +52,7 @@ const primeiroNome = (nome: string) => nome.trim().split(/\s+/).find((p) => !/^(
 export function mensagemCobranca(negocio: Negocio, t: Transacao, cliente: string): string {
   const quem = cliente.trim() ? primeiroNome(cliente) : "tudo bem";
   return [
-    `Olá, ${quem}! Aqui é da ${negocio.nome}.`,
+    `Olá, ${quem}! Aqui quem fala é ${negocio.nome}.`,
     "",
     `Segue o comprovante da sua compra no fiado de ${dataBr(t.timestamp)}:`,
     listaItens(t),
@@ -69,7 +69,7 @@ export function mensagemLembrete(negocio: Negocio, t: Transacao, agora: number):
   const cliente = t.contraparte?.trim();
   const vencido = agora >= vencimentoDo(t);
   return [
-    `Olá${cliente ? `, ${primeiroNome(cliente)}` : ""}! Aqui é da ${negocio.nome}.`,
+    `Olá${cliente ? `, ${primeiroNome(cliente)}` : ""}! Aqui quem fala é ${negocio.nome}.`,
     "",
     `Passando para lembrar do fiado de ${dataBr(t.timestamp)}:`,
     listaItens(t),

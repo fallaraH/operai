@@ -41,7 +41,7 @@ const EXEMPLO: Record<Nicho, string> = {
   padaria: "Ex: vendi 30 pães e 4 sonhos por 65 reais",
   petshop: "Ex: vendi 2 sacos de ração Golden por 339,80",
   roupas: "Ex: vendi 1 Conjunto Viver Verde Menta por 229",
-  mercado: "Ex: vendi 6 latinhas e 1 arroz por 59,84",
+  mercado: "Ex: vendi 2 arroz Camil e 1 café Pilão por 77,70",
   personalizado: "Ex: comprei 10 unidades por 50 reais",
 };
 

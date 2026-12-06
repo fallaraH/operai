@@ -50,12 +50,12 @@ const ROTEIROS: Record<string, ChipBase[]> = {
     { id: "despesa", tipo: "despesa", rotulo: "Anúncio", texto: "Paguei 150 reais de anúncio" },
   ],
   mercado: [
-    { id: "compra", tipo: "compra", rotulo: "Repor leite", texto: "Comprei 48 caixas de leite por 206,40 reais" },
-    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 12 latinhas de cerveja e 2 arroz por 119,70 reais", quandoMeta: "aberta", valor: 119.7 },
-    { id: "fiado", tipo: "fiado", rotulo: "Venda no fiado", texto: "Vendi 2 arroz e 1 café por 82,70 reais, marca na conta do Seu Zé" },
+    { id: "compra", tipo: "compra", rotulo: "Chegou Heineken", texto: "Chegaram 24 cervejas Heineken por 110 reais" },
+    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 2 pacotes de arroz Camil e 3 feijão carioca no Pix", quandoMeta: "aberta", valor: 83.3 },
+    { id: "fiado", tipo: "fiado", rotulo: "Venda no fiado", texto: "Vendi 6 leites Piracanjuba e 2 detergentes Ypê fiado para a Dona Lúcia" },
     { id: "novo-venda", tipo: "novo", rotulo: "Produto novo (venda)", texto: "Vendi 3 pacotes de pipoca por 12 reais" },
     { id: "novo-compra", tipo: "novo", rotulo: "Produto novo (compra)", texto: "Comprei 20 pacotes de bala por 40 reais" },
-    { id: "perda", tipo: "perda", rotulo: "Leite vencido", texto: "Perdi 4 caixas de leite vencidas" },
+    { id: "perda", tipo: "perda", rotulo: "Leite vencido", texto: "Perdi 4 leites Piracanjuba vencidos" },
     { id: "despesa", tipo: "despesa", rotulo: "Conta de luz", texto: "Paguei 460 reais de luz" },
   ],
 };

@@ -57,11 +57,11 @@ interface NegocioSemente {
 const FATOR_DIA = [0.85, 0.85, 0.95, 1, 1, 1.15, 1.3];
 
 /** Suba ao mudar as sementes: negócios de demonstração intocados são refeitos no navegador. */
-export const VERSAO_DADOS = 6;
+export const VERSAO_DADOS = 7;
 
 const PADARIA: NegocioSemente = {
   id: "padaria",
-  nome: "Padaria Artesanal",
+  nome: "Padaria Brasil",
   nicho: "padaria",
   ramo: "Padaria",
   icone: "pao",
@@ -186,35 +186,33 @@ const LOJA_ROUPAS: NegocioSemente = {
 
 const MINIMERCADO: NegocioSemente = {
   id: "mercado",
-  nome: "Minimercado Bom Preço",
+  nome: "Mercadinho do Zé",
   nicho: "mercado",
-  ramo: "Minimercado",
+  ramo: "Mercadinho",
   icone: "mercado",
- 
   modo: "revenda",
   abertura: 7,
   fechamento: 21,
   clientesPorDia: 48,
-  faltaMeta: 40, // chip: 12 latinhas + 2 arroz por R$ 119,70
+  faltaMeta: 30, // chip: 2 pacotes de arroz Camil + 3 feijão Camil = R$ 83,30
+  // "pacote" fica como pct e "unidade" como un.
   itens: [
-    { id: "arroz", nome: "Arroz Tipo 1 5kg", categoria: "revenda", unidade: "un", quantidade: 26, custoUnitario: 22, precoVenda: 29.9, apelidos: ["arroz"], vendaDiaria: 4, porCliente: [1, 2] },
-    { id: "feijao", nome: "Feijão Carioca 1kg", categoria: "revenda", unidade: "un", quantidade: 8, custoUnitario: 6.5, precoVenda: 9.49, apelidos: ["feijão", "feijao"], vendaDiaria: 5, porCliente: [1, 2] },
-    { id: "oleo", nome: "Óleo de Soja 900ml", categoria: "revenda", unidade: "un", quantidade: 30, custoUnitario: 6.2, precoVenda: 8.99, apelidos: ["óleo", "oleo"], vendaDiaria: 4, porCliente: [1, 2] },
-    { id: "leite-caixa", nome: "Leite Integral 1L", categoria: "revenda", unidade: "un", quantidade: 60, custoUnitario: 4.3, precoVenda: 6.29, apelidos: ["leite", "caixa de leite"], vendaDiaria: 14, porCliente: [1, 4] },
-    { id: "refrigerante", nome: "Refrigerante 2L", categoria: "revenda", unidade: "un", quantidade: 22, custoUnitario: 7, precoVenda: 10.99, apelidos: ["refri", "refrigerante", "coca"], vendaDiaria: 8, porCliente: [1, 2] },
-    { id: "cerveja", nome: "Cerveja Lata 350ml", categoria: "revenda", unidade: "un", quantidade: 96, custoUnitario: 3.1, precoVenda: 4.99, apelidos: ["cerveja", "latinha", "cervejas"], vendaDiaria: 24, porCliente: [2, 12] },
-    { id: "pao-forma", nome: "Pão de Forma", categoria: "revenda", unidade: "un", quantidade: 0, custoUnitario: 6.8, precoVenda: 9.99, apelidos: ["pão de forma"], vendaDiaria: 4, porCliente: [1, 1] },
-    { id: "cafe", nome: "Café em Pó 500g", categoria: "revenda", unidade: "un", quantidade: 14, custoUnitario: 16, precoVenda: 22.9, apelidos: ["café", "cafe"], vendaDiaria: 2.5, porCliente: [1, 2] },
-    { id: "papel", nome: "Papel Higiênico 12 rolos", categoria: "revenda", unidade: "un", quantidade: 10, custoUnitario: 14, precoVenda: 21.9, apelidos: ["papel higiênico", "papel"], vendaDiaria: 1.5, porCliente: [1, 1] },
-    { id: "detergente", nome: "Detergente 500ml", categoria: "revenda", unidade: "un", quantidade: 40, custoUnitario: 1.9, precoVenda: 2.99, apelidos: ["detergente"], vendaDiaria: 5, porCliente: [1, 3] },
+    { id: "arroz-camil", nome: "Arroz Branco Camil 5kg", nomeCurto: "arroz Camil", categoria: "revenda", unidade: "pct", quantidade: 26, custoUnitario: 21.5, precoVenda: 28.9, apelidos: ["arroz","camil","5kg","branco","pacote"], vendaDiaria: 4, porCliente: [1,2] },
+    { id: "feijao-camil", nome: "Feijão Carioca Camil 1kg", nomeCurto: "feijão Camil", categoria: "revenda", unidade: "pct", quantidade: 8, custoUnitario: 5.8, precoVenda: 8.5, apelidos: ["feijao","feijão","carioca","camil","1kg"], vendaDiaria: 5, porCliente: [1,2] },
+    { id: "leite-piracanjuba", nome: "Leite Integral Piracanjuba 1L", nomeCurto: "leite Piracanjuba", categoria: "revenda", unidade: "un", quantidade: 60, custoUnitario: 3.9, precoVenda: 5.4, apelidos: ["leite","piracanjuba","integral","caixinha","litro"], vendaDiaria: 14, porCliente: [1,4] },
+    { id: "heineken", nome: "Cerveja Heineken Long Neck 330ml", nomeCurto: "cerveja Heineken", categoria: "revenda", unidade: "un", quantidade: 96, custoUnitario: 4.6, precoVenda: 6.9, apelidos: ["cerveja","heineken","long neck","gelada","garrafa"], vendaDiaria: 16, porCliente: [2,8] },
+    { id: "detergente-ype", nome: "Detergente Líquido Ypê Neutro 500ml", nomeCurto: "detergente Ypê", categoria: "revenda", unidade: "un", quantidade: 40, custoUnitario: 1.7, precoVenda: 2.75, apelidos: ["detergente","ype","ypê","neutro","sabao"], vendaDiaria: 5, porCliente: [1,3] },
+    { id: "cafe-pilao", nome: "Café Torrado e Moído Pilão 500g", nomeCurto: "café Pilão", categoria: "revenda", unidade: "pct", quantidade: 14, custoUnitario: 14.2, precoVenda: 19.9, apelidos: ["cafe","café","pilao","pilão","500g"], vendaDiaria: 2.5, porCliente: [1,2] },
+    { id: "oleo-liza", nome: "Óleo de Soja Liza 900ml", nomeCurto: "óleo Liza", categoria: "revenda", unidade: "un", quantidade: 0, custoUnitario: 5.3, precoVenda: 7.2, apelidos: ["oleo","óleo","liza","soja"], vendaDiaria: 4, porCliente: [1,2] },
+    { id: "coca-2l", nome: "Refrigerante Coca-Cola PET 2L", nomeCurto: "Coca-Cola", categoria: "revenda", unidade: "un", quantidade: 22, custoUnitario: 7.4, precoVenda: 10.5, apelidos: ["refrigerante","coca","coca-cola","2l","pet"], vendaDiaria: 8, porCliente: [1,2] },
   ],
   movimentos: [
-    { diasAtras: 6, hora: 8.1, tipo: "compra", itens: [{ itemId: "cerveja", quantidade: 96, valorUnitario: 3.1 }, { itemId: "refrigerante", quantidade: 24, valorUnitario: 7 }] },
-    { diasAtras: 5, hora: 9.2, tipo: "compra", itens: [{ itemId: "arroz", quantidade: 20, valorUnitario: 22 }, { itemId: "feijao", quantidade: 30, valorUnitario: 6.5 }] },
+    { diasAtras: 6, hora: 8.1, tipo: "compra", itens: [{ itemId: "heineken", quantidade: 96, valorUnitario: 4.6 }, { itemId: "coca-2l", quantidade: 24, valorUnitario: 7.4 }] },
+    { diasAtras: 5, hora: 9.2, tipo: "compra", itens: [{ itemId: "arroz-camil", quantidade: 20, valorUnitario: 21.5 }, { itemId: "feijao-camil", quantidade: 30, valorUnitario: 5.8 }] },
     { diasAtras: 3, hora: 13.4, tipo: "despesa", descricao: "Manutenção da geladeira", categoriaDespesa: "Manutenção", valor: 180 },
-    { diasAtras: 2, hora: 8.3, tipo: "compra", itens: [{ itemId: "leite-caixa", quantidade: 48, valorUnitario: 4.3 }] },
+    { diasAtras: 2, hora: 8.3, tipo: "compra", itens: [{ itemId: "leite-piracanjuba", quantidade: 48, valorUnitario: 3.9 }] },
     { diasAtras: 1, hora: 19.1, tipo: "despesa", descricao: "Conta de luz", categoriaDespesa: "Energia", valor: 460 },
-    { diasAtras: 2, hora: 20.2, tipo: "perda", descricao: "Perda: 4× Leite Integral vencido", valor: 17.2, itens: [{ itemId: "leite-caixa", quantidade: 4, valorUnitario: 4.3 }] },
+    { diasAtras: 2, hora: 20.2, tipo: "perda", descricao: "Perda: 4× Leite Integral Piracanjuba vencido", valor: 15.6, itens: [{ itemId: "leite-piracanjuba", quantidade: 4, valorUnitario: 3.9 }] },
   ],
 };
 
