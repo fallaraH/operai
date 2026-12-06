@@ -12,7 +12,7 @@ export function BannerMeta() {
         </span>
         <div>
           <p className="text-lg leading-tight font-semibold">Meta da semana batida!</p>
-          <p className="text-xs text-zinc-400">As vendas dos últimos 7 dias passaram da meta.</p>
+          <p className="text-xs text-zinc-400">O lucro dos últimos 7 dias passou da meta.</p>
         </div>
       </div>
     </div>

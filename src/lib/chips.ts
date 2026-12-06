@@ -16,16 +16,16 @@ export interface Chip {
   texto: string;
 }
 
-type ChipBase = Chip & { quandoMeta?: "aberta" | "batida"; /** Quanto o chip de meta soma ao saldo. */ valor?: number };
+type ChipBase = Chip & { quandoMeta?: "aberta" | "batida"; /** Lucro que o chip de meta soma à meta (venda − custo). */ lucro?: number };
 
 // ---------- Roteiros dos 4 negócios de demonstração ----------
-// Cada venda de meta vale mais do que falta na semente (ver `faltaMeta`), então
+// O lucro de cada venda de meta é maior do que falta na semente (ver `faltaMeta`), então
 // cruza os 100% logo no primeiro clique.
 
 const ROTEIROS: Record<string, ChipBase[]> = {
   padaria: [
     { id: "compra-lote", tipo: "compra", rotulo: "Comprar matéria-prima", texto: "Comprei 50kg de farinha e 20L de leite por 320 reais no Pix" },
-    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 40 pães franceses e 4 bolos de chocolate por 185 reais", quandoMeta: "aberta", valor: 185 },
+    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 40 pães franceses e 4 bolos de chocolate por 185 reais", quandoMeta: "aberta", lucro: 100 },
     { id: "fiado", tipo: "fiado", rotulo: "Venda no fiado", texto: "Vendi 20 pães franceses e 2 bolos por 85 reais fiado pro João" },
     { id: "perda", tipo: "perda", rotulo: "Perda de pães", texto: "Perdi 12 pães amanhecidos" },
     { id: "despesa", tipo: "despesa", rotulo: "Conta de luz", texto: "Paguei a conta de luz de 380 reais" },
@@ -34,7 +34,7 @@ const ROTEIROS: Record<string, ChipBase[]> = {
   ],
   petshop: [
     { id: "compra", tipo: "compra", rotulo: "Chegou areia Pipicat", texto: "Chegaram 10 pacotes de areia Pipicat por 102 reais" },
-    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 2 sacos de ração Golden e 3 biscoitos Pedigree no Pix", quandoMeta: "aberta", valor: 414.5 },
+    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 2 sacos de ração Golden e 3 biscoitos Pedigree no Pix", quandoMeta: "aberta", lucro: 135 },
     { id: "fiado", tipo: "fiado", rotulo: "Venda no fiado", texto: "Vendi 1 antipulgas Bravecto fiado para a Mariana" },
     { id: "novo-venda", tipo: "novo", rotulo: "Produto novo (venda)", texto: "Vendi 2 coleiras por 59,80 reais" },
     { id: "novo-compra", tipo: "novo", rotulo: "Produto novo (compra)", texto: "Comprei 12 comedouros por 180 reais" },
@@ -43,7 +43,7 @@ const ROTEIROS: Record<string, ChipBase[]> = {
   ],
   roupas: [
     { id: "compra", tipo: "compra", rotulo: "Chegou Conjunto Viver", texto: "Chegaram 15 unidades do Conjunto Viver Verde Menta por 1.575 reais" },
-    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 2 Conjunto Total Confort Preto no Pix", quandoMeta: "aberta", valor: 418 },
+    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 2 Conjunto Total Confort Preto no Pix", quandoMeta: "aberta", lucro: 228 },
     { id: "fiado", tipo: "fiado", rotulo: "Venda no fiado", texto: "Vendi 1 Conjunto Dalla Gold Azul Marinho fiado para a Camila" },
     { id: "novo-venda", tipo: "novo", rotulo: "Produto novo (venda)", texto: "Vendi 2 bolsas por 180 reais" },
     { id: "perda", tipo: "perda", rotulo: "Peça com defeito", texto: "Perdi 1 Vestido Flow Estampado Azul que veio com defeito" },
@@ -51,12 +51,12 @@ const ROTEIROS: Record<string, ChipBase[]> = {
   ],
   mercado: [
     { id: "compra", tipo: "compra", rotulo: "Chegou Heineken", texto: "Chegaram 24 cervejas Heineken por 110 reais" },
-    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 2 pacotes de arroz Camil e 3 feijão carioca no Pix", quandoMeta: "aberta", valor: 83.3 },
+    { id: "meta", tipo: "meta", rotulo: "Bater a meta da semana", texto: "Vendi 6 pacotes de arroz Camil e 6 feijão carioca no Pix", quandoMeta: "aberta", lucro: 81 },
     { id: "fiado", tipo: "fiado", rotulo: "Venda no fiado", texto: "Vendi 6 leites Piracanjuba e 2 detergentes Ypê fiado para a Dona Lúcia" },
     { id: "novo-venda", tipo: "novo", rotulo: "Produto novo (venda)", texto: "Vendi 3 pacotes de pipoca por 12 reais" },
     { id: "novo-compra", tipo: "novo", rotulo: "Produto novo (compra)", texto: "Comprei 20 pacotes de bala por 40 reais" },
     { id: "perda", tipo: "perda", rotulo: "Leite vencido", texto: "Perdi 4 leites Piracanjuba vencidos" },
-    { id: "despesa", tipo: "despesa", rotulo: "Conta de luz", texto: "Paguei 160 reais de luz" },
+    { id: "despesa", tipo: "despesa", rotulo: "Conta de luz", texto: "Paguei 140 reais de luz" },
   ],
 };
 
@@ -151,7 +151,7 @@ function chipsDoHistorico(n: Negocio, agora: number): ChipBase[] {
 }
 
 /**
- * A meta é sobre o saldo líquido: depois de compras e despesas, a venda fixa do
+ * A meta é sobre o lucro da semana: depois de despesas e perdas, a venda fixa do
  * roteiro pode não bastar. Aí o chip vira uma venda do mais vendido que cobre o
  * que falta com folga (e cabe no estoque), para o confete continuar garantido.
  */
@@ -164,7 +164,9 @@ function vendaQueBateMeta(n: Negocio, agora: number, falta: number): string | nu
   const opcoes = candidatos
     .map((s) => {
       const preco = s.item.precoVenda ?? 0;
-      return { s, preco, qtd: Math.ceil((falta + Math.max(20, falta * 0.05)) / preco) };
+      // A meta é de lucro: cada unidade soma a margem (preço − custo), não o preço.
+      const margem = preco - s.custoUnitario;
+      return { s, preco, qtd: margem > 0 ? Math.ceil((falta + Math.max(20, falta * 0.05)) / margem) : Infinity };
     })
     .filter((o) => o.qtd <= Math.floor(o.s.disponivel));
   // Uma venda crível na fala ("vendi 23 bolos"), não "vendi 972 pães": até 30 unidades, senão a menor quantidade.
@@ -183,7 +185,7 @@ export function gerarChips(negocio: Negocio, agora: number): Chip[] {
   const base = roteiro
     .filter((c) => !c.quandoMeta || (c.quandoMeta === "batida") === meta.batida)
     .map((c) => {
-      if (c.tipo !== "meta" || c.valor === undefined || c.valor > falta) return c;
+      if (c.tipo !== "meta" || c.lucro === undefined || c.lucro > falta) return c;
       const texto = vendaQueBateMeta(negocio, agora, falta);
       return texto ? { ...c, texto } : c;
     });

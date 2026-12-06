@@ -5,15 +5,25 @@ import type { Negocio, Transacao, Unidade } from "./tipos";
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
-function noMesAtual(ts: number, agora: number): boolean {
-  const a = new Date(agora);
-  const d = new Date(ts);
-  return d.getFullYear() === a.getFullYear() && d.getMonth() === a.getMonth();
-}
+/**
+ * "Mês" do Painel: os últimos 30 dias, sempre. No mês do calendário, no dia 6
+ * o mês teria 6 dias e sairia menor que a semana; com a janela móvel, mês ≥ semana.
+ */
+export const JANELA_MES_DIAS = 30;
 
-/** Dias do mês corrente anteriores à janela detalhada de 7 dias. */
-function diasAnterioresNoMes(agora: number): number {
-  return Math.max(0, new Date(agora).getDate() - JANELA_DIAS);
+const inicioJanelaMes = (agora: number) => inicioDoDia(agora) - (JANELA_MES_DIAS - 1) * DIA_MS;
+
+/**
+ * Dias da janela de 30 dias sem histórico de vendas (anteriores à primeira venda):
+ * nos negócios de demonstração, as vendas desses dias são estimadas pela média
+ * diária. Despesas mensais (aluguel, salário...) são registros reais, não estimados.
+ */
+function diasSemHistorico(negocio: Negocio, agora: number): number {
+  const vendas = negocio.transacoes.filter((t) => t.tipo === "venda");
+  if (!vendas.length) return 0;
+  const primeiro = inicioDoDia(Math.min(...vendas.map((t) => t.timestamp)));
+  const diasComHistorico = Math.round((inicioDoDia(agora) - primeiro) / DIA_MS) + 1;
+  return Math.max(0, JANELA_MES_DIAS - diasComHistorico);
 }
 
 /** Venda no fiado ainda não paga: o valor está "a receber", fora do caixa. */
@@ -41,19 +51,21 @@ export interface ResumoMes {
   lucro: number;
 }
 
+/** Faturamento e lucro dos últimos 30 dias (vendas − custo do que foi vendido − despesas e perdas). */
 export function resumoMes(negocio: Negocio, agora: number): ResumoMes {
+  const inicio = inicioJanelaMes(agora);
   let faturamento = 0;
   let lucro = 0;
   for (const t of negocio.transacoes) {
     const quando = dataNoCaixa(t);
-    if (quando === null || quando > agora || !noMesAtual(quando, agora)) continue;
+    if (quando === null || quando < inicio || quando > agora) continue;
     if (t.tipo === "venda") faturamento += t.valor;
     lucro += lucroDaTransacao(t);
   }
-  const anteriores = diasAnterioresNoMes(agora);
-  if (negocio.mediaDiariaAnterior && anteriores > 0) {
-    faturamento += negocio.mediaDiariaAnterior.faturamento * anteriores;
-    lucro += negocio.mediaDiariaAnterior.lucro * anteriores;
+  const estimados = diasSemHistorico(negocio, agora);
+  if (negocio.mediaDiariaAnterior && estimados > 0) {
+    faturamento += negocio.mediaDiariaAnterior.faturamento * estimados;
+    lucro += negocio.mediaDiariaAnterior.lucro * estimados;
   }
   return { faturamento, lucro };
 }
@@ -61,13 +73,17 @@ export function resumoMes(negocio: Negocio, agora: number): ResumoMes {
 export interface SaldoSemana {
   /** Vendas dos últimos 7 dias. */
   entradas: number;
-  /** Compras, despesas, prejuízos e perdas dos últimos 7 dias. */
+  /** Custo do que foi vendido + despesas, prejuízos e perdas dos últimos 7 dias. */
   saidas: number;
-  /** entradas − saídas: a base da Meta Semanal (pode ficar negativo). */
+  /** entradas − saídas: o lucro da semana, base da Meta Semanal (pode ficar negativo). */
   liquido: number;
 }
 
-/** Saldo líquido dos últimos 7 dias: toda saída (inclusive perda e sinistro) desconta das vendas; fiado só conta quando pago. */
+/**
+ * Saldo líquido dos últimos 7 dias pelo mesmo critério do "Lucro estimado do mês":
+ * vendas − custo dos produtos vendidos − despesas e perdas. Compra de estoque não
+ * entra (o custo sai quando o item é vendido); fiado só conta quando pago.
+ */
 export function saldoDaSemana(transacoes: Transacao[], agora: number): SaldoSemana {
   const inicio = inicioJanela(agora);
   let entradas = 0;
@@ -75,8 +91,13 @@ export function saldoDaSemana(transacoes: Transacao[], agora: number): SaldoSema
   for (const t of transacoes) {
     const quando = dataNoCaixa(t);
     if (quando === null || quando < inicio || quando > agora) continue;
-    if (t.tipo === "venda") entradas += t.valor;
-    else saidas += t.valor;
+    const lucro = lucroDaTransacao(t);
+    if (t.tipo === "venda") {
+      entradas += t.valor;
+      saidas += t.valor - lucro;
+    } else {
+      saidas -= lucro;
+    }
   }
   return { entradas, saidas, liquido: entradas - saidas };
 }
@@ -124,6 +145,41 @@ export function serieDiaria(negocio: Negocio, agora: number): PontoDiario[] {
     else if (t.tipo !== "perda") ponto.saidas += t.valor; // perda não é saída de caixa
   }
   return pontos;
+}
+
+export interface MaiorDespesa {
+  /** Categoria da despesa ("Aluguel", "Energia"...) ou "Perdas" para mercadoria perdida. */
+  categoria: string;
+  /** Nome exibido: a descrição do maior lançamento da categoria. */
+  nome: string;
+  total: number;
+  lancamentos: number;
+}
+
+/**
+ * Top N gastos operacionais dos últimos 30 dias, somados por categoria: despesas
+ * (luz, aluguel, salário...) e perdas/prejuízos. Compra de estoque fica de fora.
+ */
+export function maioresDespesas(negocio: Negocio, agora: number, limite = 5): MaiorDespesa[] {
+  const inicio = inicioJanelaMes(agora);
+  const grupos = new Map<string, MaiorDespesa & { maior: number }>();
+  for (const t of negocio.transacoes) {
+    if ((t.tipo !== "despesa" && t.tipo !== "perda") || t.timestamp < inicio || t.timestamp > agora) continue;
+    const categoria = t.tipo === "perda" ? "Perdas" : t.categoriaDespesa || "Outros";
+    const g = grupos.get(categoria) ?? { categoria, nome: "", total: 0, lancamentos: 0, maior: -1 };
+    g.total += t.valor;
+    g.lancamentos += 1;
+    if (t.valor > g.maior) {
+      g.maior = t.valor;
+      g.nome = t.tipo === "perda" ? "Perdas de mercadoria" : t.descricao;
+    }
+    grupos.set(categoria, g);
+  }
+  return [...grupos.values()]
+    .filter((g) => g.total > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, limite)
+    .map(({ categoria, nome, total, lancamentos }) => ({ categoria, nome, total, lancamentos }));
 }
 
 export interface MaisVendido {

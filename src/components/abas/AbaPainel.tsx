@@ -2,12 +2,13 @@
 
 import { Check, CircleCheck, Pencil, PiggyBank, Target, TrendingUp, X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
-import { maisVendidos, progressoMeta, resumoMes, serieDiaria } from "@/lib/dominio/metricas";
+import { maioresDespesas, maisVendidos, progressoMeta, resumoMes, serieDiaria } from "@/lib/dominio/metricas";
 import type { Negocio } from "@/lib/dominio/tipos";
 import { moeda } from "@/lib/formatar";
 import { numeroBr } from "@/lib/interpretador/numeros";
 import { definirMetaSemanal } from "@/lib/store";
 import { CardFiados } from "../painel/CardFiados";
+import { CardMaioresDespesas } from "../painel/CardMaioresDespesas";
 import { CardMaisVendidos } from "../painel/CardMaisVendidos";
 import { GraficoEntradasSaidas } from "../painel/GraficoEntradasSaidas";
 import { CARTAO, TituloSecao } from "../ui/Cartao";
@@ -25,13 +26,13 @@ export function AbaPainel({ negocio, agora, aoQuitarFiado }: Props) {
   const mes = useMemo(() => resumoMes(negocio, agora), [negocio, agora]);
   const serie = useMemo(() => serieDiaria(negocio, agora), [negocio, agora]);
   const top = useMemo(() => maisVendidos(negocio, agora, 5), [negocio, agora]);
-  const nomeMes = new Date(agora).toLocaleDateString("pt-BR", { month: "long" });
+  const despesas = useMemo(() => maioresDespesas(negocio, agora, 5), [negocio, agora]);
 
   return (
     <div className="space-y-3">
       <section className="grid grid-cols-2 gap-3" aria-label="Resumo do mês">
-        <CardValor rotulo="Faturamento do mês" valor={mes.faturamento} detalhe={`Vendas em ${nomeMes}`} Icone={TrendingUp} principal />
-        <CardValor rotulo="Lucro estimado do mês" valor={mes.lucro} detalhe="Vendas − custos − despesas" Icone={PiggyBank} />
+        <CardValor rotulo="Faturamento do mês" valor={mes.faturamento} detalhe="Vendas dos últimos 30 dias" Icone={TrendingUp} principal />
+        <CardValor rotulo="Lucro estimado do mês" valor={mes.lucro} detalhe="Últimos 30 dias · vendas − custos − despesas" Icone={PiggyBank} />
       </section>
 
       <CardMeta negocio={negocio} agora={agora} montado={montado} />
@@ -41,6 +42,8 @@ export function AbaPainel({ negocio, agora, aoQuitarFiado }: Props) {
       <GraficoEntradasSaidas serie={serie} />
 
       <CardMaisVendidos itens={top} negocio={negocio} />
+
+      <CardMaioresDespesas itens={despesas} />
 
       {negocio.transacoes.length === 0 && (
         <p className="rounded-xl border border-dashed border-zinc-300 bg-white p-4 text-sm text-zinc-600">
@@ -81,7 +84,7 @@ function CardMeta({ negocio, agora, montado }: { negocio: Negocio; agora: number
   return (
     <section className={`${CARTAO} p-4`}>
       <div className="flex items-baseline gap-2">
-        <TituloSecao Icone={meta.batida ? CircleCheck : Target} titulo="Meta semanal" subtitulo="Saldo líquido · 7 dias" />
+        <TituloSecao Icone={meta.batida ? CircleCheck : Target} titulo="Meta semanal" subtitulo="Lucro líquido · 7 dias" />
         <ContadorInteiro valor={barra} sufixo="%" className="text-xl font-semibold text-zinc-900" />
       </div>
       <div
@@ -149,8 +152,8 @@ function CardMeta({ negocio, agora, montado }: { negocio: Negocio; agora: number
           )}
         </p>
       )}
-      <p className="mt-1 text-[11px] text-zinc-400" title="Saídas incluem compras, despesas, prejuízos e perdas">
-        Vendas <span className="num text-emerald-700">{moeda(meta.entradas)}</span> − saídas <span className="num text-red-700">{moeda(meta.saidas)}</span>
+      <p className="mt-1 text-[11px] text-zinc-400" title="Mesmo critério do lucro do mês: custo do que foi vendido, despesas, prejuízos e perdas (compra de estoque não desconta)">
+        Vendas <span className="num text-emerald-700">{moeda(meta.entradas)}</span> − custos e despesas <span className="num text-red-700">{moeda(meta.saidas)}</span>
       </p>
     </section>
   );
