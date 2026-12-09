@@ -1,14 +1,18 @@
 // JSON padronizado do motor de linguagem natural (local ou IA). Só tipos.
 
-import type { CategoriaItem, ModoOperacao, Unidade } from "../dominio/tipos";
+import type { CategoriaItem, ModoOperacao, ModoProducao, Unidade } from "../dominio/tipos";
 
 /**
  * - `entrada`: compra/reposição de mercadoria ou matéria-prima (entra no estoque, sai do caixa).
  * - `saida_venda`: venda (sai do estoque, entra no caixa).
  * - `saida_perda`: perda/descarte (sai do estoque, sem dinheiro).
  * - `despesa`: gasto que não vira estoque (luz, gás, aluguel...).
+ * - `producao`: produção ou entrada direta no estoque, sem dinheiro ("produzi 10 pães",
+ *   "adicionei 10 pães no estoque").
  */
-export type TipoMovimentacao = "entrada" | "saida_venda" | "saida_perda" | "despesa";
+export type TipoMovimentacao = "entrada" | "saida_venda" | "saida_perda" | "despesa" | "producao";
+
+export const TIPOS_MOVIMENTACAO: readonly TipoMovimentacao[] = ["entrada", "saida_venda", "saida_perda", "despesa", "producao"];
 
 export const UNIDADES_VALIDAS: readonly Unidade[] = ["un", "kg", "g", "L", "ml", "m", "pct", "cx", "dz", "par", "rolo"];
 
@@ -35,6 +39,8 @@ export interface Interpretacao {
   categoria_despesa: string | null;
   /** Venda no fiado ("pendurou", "na caderneta", "anota pro João"): fica a receber. */
   fiado?: boolean;
+  /** Só em produção: "produzi/fiz/assei" (consome insumos) ou "adicionei no estoque" (ajuste). */
+  modo_producao?: ModoProducao | null;
   mensagem_confirmacao: string;
   /** 0 a 1: quanto o motor confia na leitura. */
   confianca: number;

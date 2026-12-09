@@ -227,6 +227,11 @@ function CartaoItem({ s, negocio }: { s: SituacaoItem; negocio: Negocio }) {
         <p className="text-sm">
           <span className="num text-lg font-medium text-zinc-900">{quantidade(s.disponivel, item.unidade)}</span>
           <span className="text-zinc-500">{fabricado ? " disponíveis" : " em estoque"}</span>
+          {fabricado && s.prontos > 0 && (
+            <span className="block text-xs text-zinc-500">
+              <span className="num font-medium text-emerald-700">{quantidade(s.prontos, item.unidade)}</span> já produzidos, prontos para vender
+            </span>
+          )}
         </p>
         <Selo cor={cor} />
       </div>
@@ -251,10 +256,10 @@ function CartaoItem({ s, negocio }: { s: SituacaoItem; negocio: Negocio }) {
           <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-600">
             <Factory className={`size-3.5 ${TOM_OPERACAO.texto}`} strokeWidth={1.75} /> Com a matéria-prima atual dá pra produzir
           </p>
-          <p className="num mt-0.5 text-xl leading-tight font-medium text-zinc-900">{quantidade(s.disponivel, item.unidade)}</p>
+          <p className="num mt-0.5 text-xl leading-tight font-medium text-zinc-900">{quantidade(s.capacidade, item.unidade)}</p>
           {s.insumoLimitante && (
             <p className="text-xs text-zinc-600">
-              {s.disponivel <= 0 ? "Falta" : "Quem limita:"} <span className="font-medium text-zinc-900">{s.insumoLimitante.nome}</span> (
+              {s.capacidade <= 0 ? "Falta" : "Quem limita:"} <span className="font-medium text-zinc-900">{s.insumoLimitante.nome}</span> (
               <span className="num">{quantidade(s.insumoLimitante.quantidade, s.insumoLimitante.unidade)}</span> no estoque)
             </p>
           )}

@@ -36,7 +36,10 @@ export interface ItemEstoque {
   nome: string;
   categoria: CategoriaItem;
   unidade: Unidade;
-  /** Estoque físico. Ignorado em `producao_propria` (derivado da ficha). */
+  /**
+   * Estoque físico. Em `producao_propria`, são as unidades já produzidas (prontas
+   * na vitrine); a disponibilidade soma o que os insumos ainda permitem produzir.
+   */
   quantidade: number;
   /** Custo por unidade. Em `producao_propria` é calculado pela ficha. */
   custoUnitario: number;
@@ -55,8 +58,16 @@ export interface ItemEstoque {
 /**
  * `perda`: item estragado, vencido ou descartado. Baixa o estoque como uma venda,
  * mas sem entrada de dinheiro: `valor` é o custo perdido e pesa só no lucro.
+ * `producao`: produção ou entrada direta no estoque ("produzi 10 pães", "adicionei
+ * 10 pães no estoque"). Soma ao estoque sem mexer no caixa (`valor` = 0).
  */
-export type TipoTransacao = "venda" | "compra" | "despesa" | "perda";
+export type TipoTransacao = "venda" | "compra" | "despesa" | "perda" | "producao";
+
+/**
+ * - `fabricacao`: "produzi", "fiz", "assei": consome os insumos da ficha técnica.
+ * - `ajuste`: "adicionei no estoque", "dei entrada": só soma o produto.
+ */
+export type ModoProducao = "fabricacao" | "ajuste";
 
 export type OrigemTransacao = "seed" | "texto" | "voz" | "foto" | "chip";
 
@@ -103,6 +114,8 @@ export interface Transacao {
   chipId?: string;
   /** Só em venda: vendido no fiado (a receber até o pagamento). */
   fiado?: Fiado;
+  /** Só em produção: fabricação (consome insumos) ou ajuste direto. */
+  modoProducao?: ModoProducao;
   origem: OrigemTransacao;
 }
 

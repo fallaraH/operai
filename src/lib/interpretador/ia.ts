@@ -7,7 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import * as z from "zod/v4";
 import { sanitizarInterpretacao } from "./sanitizar";
-import { UNIDADES_VALIDAS, type ContextoNegocio, type Interpretacao } from "./tipos";
+import { TIPOS_MOVIMENTACAO, UNIDADES_VALIDAS, type ContextoNegocio, type Interpretacao } from "./tipos";
 
 const MODELO = process.env.OPERAI_IA_MODELO || "claude-opus-5-5";
 /** A rota é interativa: passou disso, o local responde. */
@@ -32,12 +32,13 @@ const Item = z.object({
 });
 
 const Saida = z.object({
-  tipo_movimentacao: z.enum(["entrada", "saida_venda", "saida_perda", "despesa"]),
+  tipo_movimentacao: z.enum(TIPOS_MOVIMENTACAO as [string, ...string[]]),
   cliente_ou_fornecedor: z.string().nullable(),
   itens: z.array(Item),
   valor_total_operacao: z.number().nullable(),
   categoria_despesa: z.string().nullable(),
   fiado: z.boolean(),
+  modo_producao: z.enum(["fabricacao", "ajuste"]).nullable(),
   mensagem_confirmacao: z.string(),
 });
 
@@ -45,13 +46,16 @@ const SISTEMA = `Você é o interpretador do OperAI, um app de vendas, compras e
 
 Tipo da movimentação (tipo_movimentacao):
 - "entrada": compra ou reposição de mercadoria ou matéria-prima (comprei, chegou, repus, recebi mercadoria do fornecedor).
-- "saida_venda": venda (vendi, saiu, o cliente levou, "a dona Maria comprou").
+- "saida_venda": venda (vendi, saiu, saíram, o cliente levou, levaram, um cliente pegou, passou no caixa, despachei, entreguei, "a dona Maria comprou"). Sem preço falado, deixe os valores null: o app usa o preço de venda do estoque.
 - "saida_perda": perda ou descarte (estragou, venceu, quebrou, caiu no chão, joguei fora).
 - "despesa": gasto que não vira estoque (conta de luz, água, gás, aluguel, salário, frete, impostos, embalagens).
+- "producao": produção ou entrada direta no estoque, sem dinheiro e sem exigir valor ("produzi 10 pães", "fiz 10 pães", "assei", "preparei", "fabriquei", "saiu fornada de 30 pães", "adicionei/coloquei/botei 10 pães no estoque", "dei entrada de 10 pães" sem valor, "repor sem custo"). modo_producao = "fabricacao" para produzir/fazer/assar/preparar/fabricar/fornada (consome a matéria-prima da ficha técnica) e "ajuste" para adicionar, colocar, botar ou dar entrada no estoque. Nos demais tipos, modo_producao = null. Com valor pago dito ("coloquei 10 kg de farinha por 50 reais"), é "entrada".
+- "levaram 10 pães" ou "cliente levou" é venda; "levaram do caixa", "levaram sem pagar", "roubaram" e "furtaram" não.
 - Roubo, furto, assalto, dinheiro levado do caixa, multa, golpe, calote, nota falsa, prejuízo, conserto ou equipamento quebrado têm prioridade sobre qualquer outro verbo da frase ("levaram", "comprou"...) e nunca são venda nem compra: mercadoria levada ou quebrada é "saida_perda"; dinheiro perdido, multa, golpe ou conserto é "despesa" (categoria Sinistros, Multas, Prejuízos ou Manutenção).
 
 Itens:
 - Se a frase se refere a um item do estoque (pelo nome, apelido, gíria ou plural), use exatamente o nome do estoque em nome_canonico.
+- Gírias, diminutivos e erros de transcrição de voz apontam para o item do estoque: "pãozin", "paozin", "pãozinho", "pães" → Pão Francês; "sonhozim" → Sonho; "bolin" → Bolo; "refri", "coquinha" → Refrigerante/Coca-Cola; "cerva", "breja" → Cerveja; "raçãozinha" → Ração.
 - Para item que não está no estoque, crie um nome_canonico limpo: no singular, sem gíria, sem diminutivo e com iniciais maiúsculas ("refri" → "Refrigerante", "coxinhas" → "Coxinha").
 - marca só quando citada ("coca" → "Coca-Cola"); senão null.
 - quantidade e unidade_medida como foram ditas (un, kg, g, L, ml, m, pct, cx, dz, par, rolo). "2 sacos de 25 kg" = 50 kg. Sem quantidade dita, quantidade = null. Sem unidade dita, use a unidade do item no estoque, ou "un".

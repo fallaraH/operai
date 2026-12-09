@@ -2,7 +2,7 @@
 // o estoque, converte unidades, divide o valor entre os itens e prepara o
 // cadastro de itens novos (com as perguntas do card "Entendi assim").
 
-import { arredondar, custoUnitario, disponibilidade, indexarItens, inicioJanela } from "../dominio/estoque";
+import { arredondar, capacidadeProducao, custoUnitario, disponibilidade, indexarItens, inicioJanela } from "../dominio/estoque";
 import type {
   ItemEstoque, LinhaTransacao, Negocio, OrigemTransacao, TipoTransacao, Transacao, Unidade,
 } from "../dominio/tipos";
@@ -37,6 +37,7 @@ const TIPO: Record<TipoMovimentacao, TipoTransacao> = {
   saida_venda: "venda",
   saida_perda: "perda",
   despesa: "despesa",
+  producao: "producao",
 };
 
 const DISCRETAS = new Set<Unidade>(["un", "dz", "par", "pct", "cx", "rolo"]);
@@ -131,7 +132,11 @@ function acharItem(dito: ItemInterpretado, negocio: Negocio, tipo: TipoTransacao
   const exato = negocio.itens.find((i) => normalizar(i.nome) === alvo);
   if (exato) return exato;
   const preferir =
-    tipo === "compra" ? (["insumo", "revenda"] as const) : tipo === "venda" ? (["revenda", "producao_propria"] as const) : undefined;
+    tipo === "compra"
+      ? (["insumo", "revenda"] as const)
+      : tipo === "venda" || tipo === "producao"
+        ? (["revenda", "producao_propria"] as const)
+        : undefined;
   return casarItem(dito.nome_canonico, criarIndice(negocio.itens), preferir ? [...preferir] : undefined)?.item ?? null;
 }
 
@@ -159,6 +164,82 @@ function planejarDespesa(interp: Interpretacao, origem: OrigemTransacao): Result
   };
 }
 
+/**
+ * Produção ou entrada direta: soma ao estoque sem valor em reais. Na fabricação
+ * ("produzi", "fiz", "assei"), o produto com ficha técnica consome os insumos; se
+ * eles não bastam, registra assim mesmo e avisa. Item novo entra como revenda e
+ * o card pergunta o preço de venda.
+ */
+function planejarProducao(
+  interp: Interpretacao,
+  negocio: Negocio,
+  origem: OrigemTransacao,
+  novoId: (prefixo: string) => string,
+): ResultadoPlano {
+  const modo = interp.modo_producao === "ajuste" ? "ajuste" : "fabricacao";
+  if (!interp.itens.length) {
+    return { ok: false, motivo: "O que foi produzido? Ex: “Produzi 10 pães” ou “Adicionei 10 pães no estoque”." };
+  }
+  const mapa = indexarItens(negocio.itens);
+  const avisos: string[] = [];
+  const novosItens: ItemEstoque[] = [];
+  const perguntas: PerguntaItemNovo[] = [];
+  const linhas: LinhaTransacao[] = interp.itens.map((dito) => {
+    const item = acharItem(dito, negocio, "producao");
+    let quantidade = dito.quantidade;
+    if (quantidade === null) {
+      quantidade = 1;
+      avisos.push(`Quantidade de ${item?.nome ?? dito.nome_canonico} não informada: considerei 1.`);
+    }
+    if (item) {
+      const c = converter(quantidade, dito.unidade_medida, item);
+      if (!c.ok) avisos.push(`Unidade diferente para ${item.nome}: considerei ${textoQuantidade(c.qtd, item.unidade)}.`);
+      const qtd = arredondarQuantidade(c.qtd, item.unidade);
+      if (modo === "fabricacao" && item.categoria === "producao_propria" && item.ficha) {
+        const possivel = capacidadeProducao(item, mapa);
+        if (qtd > possivel + 1e-9) {
+          avisos.push(`Os insumos davam só para ${textoQuantidade(possivel, item.unidade)} de ${item.nome}; registrei ${textoQuantidade(qtd, item.unidade)} assim mesmo. Confira a matéria-prima.`);
+        }
+      }
+      return { itemId: item.id, nome: item.nome, quantidade: qtd, unidade: item.unidade };
+    }
+    const emDuzia = dito.unidade_medida === "dz";
+    const unidade: Unidade = emDuzia ? "un" : dito.unidade_medida;
+    const qtd = arredondarQuantidade(emDuzia ? quantidade * 12 : quantidade, unidade);
+    const id = novoId("item");
+    const nome = dito.nome_canonico;
+    novosItens.push({
+      id,
+      nome,
+      categoria: "revenda",
+      unidade,
+      quantidade: 0,
+      custoUnitario: 0,
+      apelidos: [...new Set([nome.toLowerCase(), ...dito.tags_busca.filter((t) => t.length > 2)])].slice(0, 5),
+    });
+    // Mesmas perguntas da compra de item novo: preço de venda, custo e quantos já havia.
+    perguntas.push({ itemId: id, nome, unidade, quantidade: qtd, origem: "compra", categoriaSugerida: "revenda", valorUnitario: null });
+    return { itemId: id, nome, quantidade: qtd, unidade };
+  });
+  const prefixo = modo === "ajuste" ? "Entrada no estoque" : "Produção";
+  return {
+    ok: true,
+    plano: {
+      transacao: {
+        tipo: "producao",
+        descricao: `${prefixo}: +${descreverLinhas(linhas)}`,
+        valor: 0,
+        itens: linhas,
+        modoProducao: modo,
+        origem,
+      },
+      novosItens,
+      perguntas,
+      avisos,
+    },
+  };
+}
+
 export function planejarRegistro(
   interp: Interpretacao,
   negocio: Negocio,
@@ -168,6 +249,7 @@ export function planejarRegistro(
 ): ResultadoPlano {
   const tipo = TIPO[interp.tipo_movimentacao];
   if (tipo === "despesa") return planejarDespesa(interp, origem);
+  if (tipo === "producao") return planejarProducao(interp, negocio, origem, novoId);
 
   const avisos: string[] = [];
   const mapa = indexarItens(negocio.itens);

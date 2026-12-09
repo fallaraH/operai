@@ -41,10 +41,28 @@ export function capacidadeProducao(item: ItemEstoque, mapa: MapaItens): number {
   return Math.max(0, Math.floor(lotes * ficha.rendimento + 1e-9));
 }
 
-/** Quantidade disponível para venda/uso, já considerando a ficha técnica. */
+/** Unidades de produção própria já produzidas (prontas na vitrine). */
+export function prontos(item: ItemEstoque): number {
+  return item.categoria === "producao_propria" ? Math.max(0, item.quantidade) : 0;
+}
+
+/**
+ * Quantidade disponível para venda/uso. Produção própria = o que já está pronto +
+ * o que os insumos ainda permitem produzir pela ficha técnica.
+ */
 export function disponibilidade(item: ItemEstoque, mapa: MapaItens): number {
-  if (item.categoria === "producao_propria") return capacidadeProducao(item, mapa);
+  if (item.categoria === "producao_propria") return prontos(item) + capacidadeProducao(item, mapa);
   return Math.max(0, item.quantidade);
+}
+
+/** Desconta dos insumos o que a ficha consome para `quantidade` unidades (sem ficar negativo). */
+function consumirInsumos(item: ItemEstoque, quantidade: number, mapa: MapaItens) {
+  if (!item.ficha || item.ficha.rendimento <= 0 || quantidade <= 0) return;
+  const lotes = quantidade / item.ficha.rendimento;
+  for (const ing of item.ficha.ingredientes) {
+    const insumo = mapa.get(ing.insumoId);
+    if (insumo) insumo.quantidade = Math.max(0, arredondar(insumo.quantidade - ing.quantidade * lotes));
+  }
 }
 
 /** Custo de uma unidade. Produção própria soma os insumos da ficha. */
@@ -68,8 +86,11 @@ export function produtosQueUsam(insumoId: string, itens: ItemEstoque[]): ItemEst
  * Aplica uma transação ao negócio e devolve um novo negócio (imutável):
  * - compra: soma ao estoque físico (insumos e revenda). Como a disponibilidade
  *   de produção própria é derivada, ela sobe automaticamente.
- * - venda: abate revenda; em produção própria desconta os insumos na proporção
- *   da ficha. Calcula `custoEstimado` para o lucro.
+ * - venda/perda: abate revenda; em produção própria sai primeiro do que já está
+ *   pronto e o resto desconta os insumos na proporção da ficha. Calcula
+ *   `custoEstimado` para o lucro.
+ * - producao: soma ao estoque (produção própria: aos prontos). Na fabricação,
+ *   consome os insumos da ficha; no ajuste direto, não. Caixa não muda.
  * - despesa: só financeiro.
  */
 export function aplicarTransacao(negocio: Negocio, transacao: Transacao): Negocio {
@@ -87,14 +108,17 @@ export function aplicarTransacao(negocio: Negocio, transacao: Transacao): Negoci
       if (linha.valorUnitario !== undefined && linha.valorUnitario > 0) {
         item.custoUnitario = arredondar(linha.valorUnitario, 4);
       }
+    } else if (transacao.tipo === "producao") {
+      if (item.categoria === "producao_propria" && transacao.modoProducao !== "ajuste") {
+        consumirInsumos(item, linha.quantidade, mapa);
+      }
+      item.quantidade = arredondar(Math.max(0, item.quantidade) + linha.quantidade);
     } else if (transacao.tipo === "venda" || transacao.tipo === "perda") {
       custoVenda += custoUnitario(item, mapa) * linha.quantidade;
-      if (item.categoria === "producao_propria" && item.ficha) {
-        const lotes = linha.quantidade / item.ficha.rendimento;
-        for (const ing of item.ficha.ingredientes) {
-          const insumo = mapa.get(ing.insumoId);
-          if (insumo) insumo.quantidade = Math.max(0, arredondar(insumo.quantidade - ing.quantidade * lotes));
-        }
+      if (item.categoria === "producao_propria") {
+        const daVitrine = Math.min(prontos(item), linha.quantidade);
+        item.quantidade = arredondar(prontos(item) - daVitrine);
+        consumirInsumos(item, linha.quantidade - daVitrine, mapa);
       } else {
         item.quantidade = Math.max(0, arredondar(item.quantidade - linha.quantidade));
       }
@@ -115,6 +139,8 @@ export function aplicarTransacao(negocio: Negocio, transacao: Transacao): Negoci
 
 export interface MudancaDisponibilidade {
   itemId: string;
+  /** Produção própria: mudança nas unidades prontas (não na disponibilidade total). */
+  prontos?: boolean;
   nome: string;
   categoria: ItemEstoque["categoria"];
   unidade: ItemEstoque["unidade"];
@@ -133,6 +159,12 @@ export function calcularImpacto(antes: Negocio, depois: Negocio): MudancaDisponi
     const d = disponibilidade(item, mapaDepois);
     if (Math.abs(a - d) > 1e-9) {
       mudancas.push({ itemId: item.id, nome: item.nome, categoria: item.categoria, unidade: item.unidade, antes: a, depois: d });
+    }
+    // Fabricação troca insumo por produto pronto: a disponibilidade quase não muda, os prontos sim.
+    const pa = anterior ? prontos(anterior) : 0;
+    const pd = prontos(item);
+    if (item.categoria === "producao_propria" && Math.abs(pa - pd) > 1e-9) {
+      mudancas.push({ itemId: item.id, nome: item.nome, categoria: item.categoria, unidade: item.unidade, antes: pa, depois: pd, prontos: true });
     }
   }
   return mudancas;
@@ -196,6 +228,9 @@ export interface SituacaoItem {
   custoUnitario: number;
   /** Insumo que limita a produção (apenas produção própria). */
   insumoLimitante?: ItemEstoque;
+  /** Produção própria: unidades já produzidas e o que os insumos ainda permitem produzir. */
+  prontos: number;
+  capacidade: number;
 }
 
 export function corSemaforo(disponivel: number, diasCobertura: number): CorSemaforo {
@@ -235,6 +270,8 @@ export function situacaoEstoque(negocio: Negocio, agora: number): SituacaoItem[]
       cor: corSemaforo(disponivel, diasCobertura),
       custoUnitario: custoUnitario(item, mapa),
       insumoLimitante: item.categoria === "producao_propria" ? insumoLimitante(item, mapa) : undefined,
+      prontos: prontos(item),
+      capacidade: item.categoria === "producao_propria" ? capacidadeProducao(item, mapa) : 0,
     };
   });
 }

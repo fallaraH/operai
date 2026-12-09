@@ -20,13 +20,14 @@ export const STOP = new Set([
 ]);
 
 /**
- * Radical para comparação: sem acento, sem diminutivo "-zinho" e no singular.
+ * Radical para comparação: sem acento, sem diminutivo "-zinho/-zin/-zim" e no singular.
  * Precisa só ser igual para singular e plural ("franceses" e "frances" → "france").
  */
 export function radical(palavra: string): string {
   let w = semAcento(palavra.toLowerCase());
   if (w.length <= 3) return w;
-  w = w.replace(/(a|o)ezinh[oa]s?$/, "ao").replace(/zinh[oa]s?$/, "");
+  // "pãozinho", "pãozin", "sonhozim" (fala e voz cortam o "-zinho").
+  w = w.replace(/(a|o)ez(inh[oa]|in|im)s?$/, "ao").replace(/z(inh[oa]|in|im)s?$/, "");
   if (w.length <= 3) return w;
   if (/(oes|aes|aos)$/.test(w)) return w.slice(0, -3) + "ao";
   if (w.length > 4 && w.endsWith("eis")) return w.slice(0, -3) + "el";
@@ -48,10 +49,14 @@ export function chaveTokens(frase: string): string[] {
 
 const INVARIAVEIS = new Set(["lapis", "tenis", "onibus", "pires", "virus", "gas", "mes", "pais", "atlas", "oculos", "cais", "bonus", "simples", "mais", "menos", "bis"]);
 
+const SEM_TIL: Record<string, string> = { paes: "pão", caes: "cão", paezinhos: "pãozinho" };
+
 /** Singular de uma palavra para exibir (mantém acentos). */
 export function singularPalavra(p: string): string {
   const base = semAcento(p.toLowerCase());
   if (p.length <= 3 || INVARIAVEIS.has(base) || /\d/.test(p)) return p;
+  // Digitado ou transcrito sem til: "paes" → "pão", "caes" → "cão".
+  if (SEM_TIL[base]) return SEM_TIL[base];
   if (/[aã]ezinh[oa]s$/.test(p)) return p.replace(/[aã]ezinh([oa])s$/, "ãozinh$1");
   if (/[õo]ezinh[oa]s$/.test(p)) return p.replace(/[õo]ezinh([oa])s$/, "ãozinh$1");
   if (/[õã]es$/.test(p)) return p.slice(0, -3) + "ão";

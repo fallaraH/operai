@@ -1,9 +1,7 @@
 // Valida uma Interpretacao vinda da IA ou da rede antes de usá-la.
 
 import { mensagemConfirmacao } from "./mensagem";
-import { UNIDADES_VALIDAS, type Interpretacao, type ItemInterpretado, type TipoMovimentacao } from "./tipos";
-
-const TIPOS: readonly TipoMovimentacao[] = ["entrada", "saida_venda", "saida_perda", "despesa"];
+import { TIPOS_MOVIMENTACAO, UNIDADES_VALIDAS, type Interpretacao, type ItemInterpretado } from "./tipos";
 
 const texto = (v: unknown, max: number): string | null =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
@@ -38,7 +36,7 @@ export function sanitizarInterpretacao(
 ): Interpretacao | null {
   if (!bruto || typeof bruto !== "object") return null;
   const o = bruto as Record<string, unknown>;
-  const tipo = TIPOS.find((t) => t === o.tipo_movimentacao);
+  const tipo = TIPOS_MOVIMENTACAO.find((t) => t === o.tipo_movimentacao);
   if (!tipo) return null;
   const base = {
     tipo_movimentacao: tipo,
@@ -47,6 +45,7 @@ export function sanitizarInterpretacao(
     valor_total_operacao: numero(o.valor_total_operacao),
     categoria_despesa: tipo === "despesa" ? texto(o.categoria_despesa, 30) : null,
     fiado: tipo === "saida_venda" && o.fiado === true,
+    modo_producao: tipo === "producao" ? (o.modo_producao === "ajuste" ? ("ajuste" as const) : ("fabricacao" as const)) : null,
   };
   const observacoes = Array.isArray(o.observacoes)
     ? o.observacoes.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 200)).slice(0, 3)

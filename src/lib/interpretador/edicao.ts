@@ -23,6 +23,7 @@ const TIPO: Record<Transacao["tipo"], TipoMovimentacao> = {
   compra: "entrada",
   perda: "saida_perda",
   despesa: "despesa",
+  producao: "producao",
 };
 
 /**
@@ -39,7 +40,7 @@ export function interpretacaoEditada(base: Interpretacao, t: Transacao, e: Edica
         marca: null,
         quantidade: e.quantidades[i] ?? l.quantidade,
         unidade_medida: l.unidade,
-        valor_unitario_mencionado: t.tipo === "perda" ? null : e.precos[i] ?? null,
+        valor_unitario_mencionado: t.tipo === "perda" || t.tipo === "producao" ? null : e.precos[i] ?? null,
         valor_total_mencionado: null,
         tags_busca: base.itens[i]?.tags_busca ?? [],
       }));
@@ -50,6 +51,7 @@ export function interpretacaoEditada(base: Interpretacao, t: Transacao, e: Edica
     valor_total_operacao: despesa ? e.valor : null,
     categoria_despesa: despesa ? t.categoriaDespesa ?? base.categoria_despesa : null,
     fiado: base.fiado,
+    modo_producao: t.tipo === "producao" ? t.modoProducao ?? base.modo_producao ?? "fabricacao" : null,
   };
   return { ...base, ...parcial, mensagem_confirmacao: mensagemConfirmacao(parcial), confianca: 1, observacoes: undefined };
 }

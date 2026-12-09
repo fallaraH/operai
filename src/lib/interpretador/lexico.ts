@@ -8,18 +8,23 @@ import { chaveTokens, normalizar, radical } from "./texto";
 /**
  * Tipo bruto antes de desambiguar "paguei"/"recebi". `sinistro` (roubo, furto,
  * multa, golpe, prejuízo, quebra de equipamento) tem prioridade sobre todos.
+ * `producao` ("produzi", "fiz", "assei") consome insumos; `ajuste` ("adicionei no
+ * estoque") só soma o produto. Nenhum dos dois exige valor em reais.
  */
-export type TipoBruto = "venda" | "compra" | "perda" | "despesa" | "pagamento" | "recebimento" | "sinistro";
+export type TipoBruto =
+  | "venda" | "compra" | "perda" | "despesa" | "pagamento" | "recebimento" | "sinistro" | "producao" | "ajuste";
 
-interface Gatilho {
+export interface Gatilho {
   frase: string[];
   tipo: TipoBruto;
   /** Verbo de ação clara: um segundo verbo forte indica outra movimentação na frase. */
   forte: boolean;
+  /** Só vale seguido de número ("fiz 10 pães"; "fiz o pix" não é produção). */
+  exigeNumero?: boolean;
 }
 
-function gatilhos(tipo: TipoBruto, forte: boolean, frases: string[]): Gatilho[] {
-  return frases.map((f) => ({ frase: normalizar(f).split(" "), tipo, forte }));
+function gatilhos(tipo: TipoBruto, forte: boolean, frases: string[], exigeNumero = false): Gatilho[] {
+  return frases.map((f) => ({ frase: normalizar(f).split(" "), tipo, forte, ...(exigeNumero ? { exigeNumero } : {}) }));
 }
 
 /** Ordenados do mais longo para o mais curto (frases antes de palavras soltas). */
@@ -55,6 +60,7 @@ export const GATILHOS: Gatilho[] = [
     "repus", "repusemos", "reabasteci", "reabastecemos", "abasteci", "abastecemos", "estoquei",
     "encomendei", "encomendamos", "adquiri", "adquirimos", "peguei", "pegamos",
     "chegou", "chegaram", "fiz uma compra", "fiz 1 compra", "fiz compra", "deu entrada", "dei entrada", "entrada de",
+    "deu entrada de", "dei entrada de", "demos entrada", "demos entrada de",
   ]),
   ...gatilhos("compra", false, ["compra", "compras", "reposição", "reposicao"]),
   ...gatilhos("venda", true, [
@@ -62,7 +68,26 @@ export const GATILHOS: Gatilho[] = [
     "faturei", "faturamos", "faturou", "fiz uma venda", "fiz 1 venda", "fiz venda",
     "comprou", "compraram", "levou", "levaram", "encomendou", "entreguei", "entregamos",
   ]),
+  // Jeito de falar do balcão: "cliente levou 10 pães", "passou no caixa", "despachei 3 pedidos".
+  ...gatilhos("venda", true, [
+    "cliente levou", "cliente levaram", "cliente pegou", "clientes levaram", "clientes pegaram", "pegou", "pegaram",
+    "passou no caixa", "passaram no caixa", "passei no caixa", "passamos no caixa",
+    "despachei", "despachamos", "despachou", "despacharam",
+  ]),
   ...gatilhos("venda", false, ["venda", "vendas", "saiu", "saíram", "sairam", "vende"]),
+  // Produção: soma o produto pronto e consome os insumos da ficha técnica.
+  ...gatilhos("producao", true, [
+    "produzi", "produzimos", "produziu", "produziram", "fabriquei", "fabricamos", "fabricou", "fabricaram",
+    "assei", "assamos", "assou", "assaram", "preparei", "preparamos", "preparou", "prepararam",
+    "saiu fornada de", "saiu a fornada de", "saiu 1 fornada de", "saiu uma fornada de", "saiu outra fornada de",
+    "1 fornada de", "uma fornada de", "fornada de", "producao de",
+  ]),
+  ...gatilhos("producao", true, ["fiz", "fizemos"], true),
+  // Entrada direta: só soma ao estoque, sem custo e sem consumir insumos.
+  ...gatilhos("ajuste", true, [
+    "adicionei", "adicionamos", "adicionou", "acrescentei", "acrescentamos", "coloquei", "colocamos", "botei", "botamos",
+    "entrada no estoque", "dei entrada no estoque", "repor sem custo", "repus sem custo",
+  ]),
   ...gatilhos("pagamento", false, ["paguei", "pagamos", "pagou", "pago", "gastei", "gastamos", "gastou", "investi"]),
   ...gatilhos("recebimento", false, ["recebi", "recebemos", "recebeu", "recebido"]),
   ...gatilhos("despesa", false, ["despesa", "despesas", "conta de", "conta", "aluguel", "boleto", "salário", "salario", "imposto", "frete"]),
@@ -159,6 +184,7 @@ export const RUIDO: string[][] = [
   "po", "pô", "uai", "so", "só", "tudo", "total", "fiz", "teve", "tive", "tivemos", "foi", "foram", "ficou", "deu",
   "que", "isso", "esse", "essa", "esses", "essas", "uns", "umas", "quase", "cedo", "tarde", "pix", "cartao", "cartão",
   "dinheiro", "pago", "pagos", "pagamento", "valor", "preco", "preço", "reais", "real",
+  "no estoque", "pro estoque", "para o estoque", "ao estoque", "estoque", "sem custo", "de graca", "de graça",
 ].map((f) => normalizar(f).split(" ")).sort((a, b) => b.length - a.length);
 
 /** Em perdas, o que vem depois é o motivo ("que caíram no chão"). */
@@ -200,6 +226,16 @@ const GIRIAS_BRUTAS: [string[], string][] = [
   [["trigo"], "Farinha de Trigo"],
   [["refeicao"], "Refeição"],
 ];
+
+/**
+ * Fala do dia a dia e erros comuns do reconhecimento de voz → forma que o estoque
+ * entende. O "-zinho/-zin/-zim" já sai no radical; aqui ficam os "-in/-im".
+ */
+export const FALA: Record<string, string> = {
+  bolin: "bolo", bolim: "bolo", bolins: "bolos", docin: "doce", docim: "doce", docins: "doces",
+  salgadin: "salgado", salgadim: "salgado", salgadins: "salgados", copin: "copo", litrin: "litro",
+  pacotin: "pacote", sacolin: "sacola", cervejin: "cerveja", cervejinha: "cerveja",
+};
 
 /** Troca de palavra isolada em nomes novos ("queijo mussarela" → "queijo muçarela"). */
 export const PALAVRA_GIRIA: Record<string, string> = {

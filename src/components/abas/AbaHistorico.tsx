@@ -95,8 +95,14 @@ function LinhaHistorico({ t, negocio, aoQuitarFiado }: { t: Transacao; negocio: 
           </p>
         </div>
         <span className={`num shrink-0 text-sm ${visual.cor}`}>
-          {visual.sinal}
-          {moeda(t.valor)}
+          {t.tipo === "producao" ? (
+            <span className="text-xs">sem caixa</span>
+          ) : (
+            <>
+              {visual.sinal}
+              {moeda(t.valor)}
+            </>
+          )}
         </span>
       </div>
       {t.fiado?.status === "pendente" && <AcoesFiado negocio={negocio} transacao={t} aoQuitar={aoQuitarFiado} />}

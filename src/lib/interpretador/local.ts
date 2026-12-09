@@ -1,13 +1,13 @@
 // Interpretador determinístico em pt-BR: funciona sem chave de IA e offline.
 // Frase do comerciante → Interpretacao padronizada (tipo, itens, valores, pessoa).
 
-import type { Unidade } from "../dominio/tipos";
+import type { ModoProducao, Unidade } from "../dominio/tipos";
 import { casarItem, criarIndice, type IndiceItens } from "./casamento";
 import {
-  ANTES_DE_VALOR, CATEGORIAS_DESPESA, CONTINUA_VALOR, EMBALAGENS, GATILHOS, GIRIAS, INICIO_MOTIVO, ehLancheX,
+  ANTES_DE_VALOR, CATEGORIAS_DESPESA, CONTINUA_VALOR, EMBALAGENS, FALA, GATILHOS, GIRIAS, INICIO_MOTIVO, ehLancheX,
   LUGARES_FORNECEDOR, MARCAS, NAO_PESSOA, PALAVRA_GIRIA, PALAVRAS_CENTAVO, PALAVRAS_GATILHO, PALAVRAS_MOEDA,
   PREPOSICOES_VALOR, RUIDO, TITULOS_PESSOA, UNIDADES, UNIDADES_PRECO, VERBOS_VALOR,
-  type CategoriaDespesa, type TipoBruto,
+  type CategoriaDespesa, type Gatilho, type TipoBruto,
 } from "./lexico";
 import { mensagemConfirmacao } from "./mensagem";
 import { ehNumero, meiosEDuzias, numeroBr, numerosPorExtenso } from "./numeros";
@@ -41,7 +41,10 @@ const PARA_NO_NOME = new Set([
   "por", "e", "com", "no", "na", "nos", "nas", "em", "que", "a", "o", "os", "as", "pra", "para", "pro", "um", "uma",
   "hoje", "ontem", "agora", "mais", "cada", "reais", "real", "de", "da", "do", "dos", "das", "ja", "tambem",
 ]);
-const VERBOS_CLIENTE = new Set(["comprou", "compraram", "levou", "levaram", "pegou", "encomendou", "pediu"]);
+const VERBOS_CLIENTE = new Set(["comprou", "compraram", "levou", "levaram", "pegou", "pegaram", "encomendou", "pediu"]);
+/** Quem compra sem nome: não é contraparte ("um cliente levou 10 pães"). */
+const CLIENTE_GENERICO = new Set(["cliente", "clientes", "fregues", "freguesa", "fregueses", "freguesia", "pessoal", "galera", "gente", "moco", "moca", "rapaz", "mulher", "homem", "senhor", "senhora"]);
+const ARTIGO_GENERICO = new Set(["um", "uma", "1", "o", "a", "os", "as", "uns", "umas", "outro", "outra", "mais"]);
 const GATILHOS_PAGAMENTO_CONTEXTO = new Set(["paguei", "pagamos", "pagou", "gastei", "gastamos", "conta", "aluguel", "boleto"]);
 
 const n = (tok: string[], k: number) => semAcento(tok[k] ?? "");
@@ -63,7 +66,8 @@ function preparar(texto: string): string[] {
     .replace(/(?<!\d),|,(?!\d)/g, " , ")
     .replace(/(?<!\d)\.|\.(?!\d)/g, " . ")
     .replace(/[;:!?()]/g, " $& ");
-  const tokens = numerosPorExtenso(t.split(/\s+/).filter(Boolean));
+  // Diminutivos falados ("bolin", "docin") viram a palavra do estoque.
+  const tokens = numerosPorExtenso(t.split(/\s+/).filter(Boolean).map((w) => FALA[semAcento(w)] ?? w));
   return meiosEDuzias(tokens.join(" ")).split(/\s+/).filter(Boolean);
 }
 
@@ -236,34 +240,48 @@ function extrairFiado(tok: string[]): { tokens: string[]; ativo: boolean; nome: 
 interface Deteccao {
   bruto: TipoBruto | null;
   forte: boolean;
+  /** Frase do primeiro gatilho ("dei entrada", "comprei"...). */
+  frase: string | null;
   /** Onde começa uma segunda movimentação (ex: "vendi ... e comprei ..."). */
   corte: number | null;
 }
 
 function base(t: TipoBruto): string {
-  return t === "pagamento" || t === "despesa" ? "despesa" : t === "recebimento" ? "venda" : t;
+  if (t === "pagamento" || t === "despesa") return "despesa";
+  if (t === "recebimento") return "venda";
+  return t === "ajuste" ? "producao" : t;
+}
+
+/** Depois de "fiz 1": não é produção ("fiz 1 compra", "fiz 1 pix"). */
+const NAO_PRODUTO = new Set(["compra", "compras", "venda", "vendas", "perda", "despesa", "pagamento", "pix", "transferencia", "deposito", "saque"]);
+
+/** "fiz 10 pães" sim; "fiz o pix", "fiz 50 reais" (valor já virou §) e "fiz 1 compra" não. */
+function gatilhoValido(g: Gatilho, norm: string[], i: number): boolean {
+  if (!g.exigeNumero) return true;
+  const k = i + g.frase.length;
+  return ehNumero(norm[k]) && !NAO_PRODUTO.has(norm[k + 1] ?? "");
 }
 
 function detectarTipo(tok: string[]): Deteccao {
   const norm = tok.map(semAcento);
-  const achados: { tipo: TipoBruto; forte: boolean; pos: number }[] = [];
+  const achados: { tipo: TipoBruto; forte: boolean; pos: number; frase: string }[] = [];
   for (let i = 0; i < norm.length; i++) {
-    const g = GATILHOS.find((gat) => confere(norm, i, gat.frase));
+    const g = GATILHOS.find((gat) => confere(norm, i, gat.frase) && gatilhoValido(gat, norm, i));
     if (g) {
-      achados.push({ tipo: g.tipo, forte: g.forte, pos: i });
+      achados.push({ tipo: g.tipo, forte: g.forte, pos: i, frase: g.frase.join(" ") });
       i += g.frase.length - 1;
     }
   }
   const [primeiro] = achados;
-  if (!primeiro) return { bruto: null, forte: false, corte: null };
+  if (!primeiro) return { bruto: null, forte: false, frase: null, corte: null };
   // Sinistro em qualquer ponto da frase manda: "roubaram a loja e levaram 200 reais"
   // não é venda (levaram) nem duas movimentações.
-  if (achados.some((a) => a.tipo === "sinistro")) return { bruto: "sinistro", forte: true, corte: null };
+  if (achados.some((a) => a.tipo === "sinistro")) return { bruto: "sinistro", forte: true, frase: null, corte: null };
   let bruto = primeiro.tipo;
   // "a cliente fez uma compra de 65" é venda.
   if (bruto === "compra" && !primeiro.forte && norm.includes("cliente")) bruto = "venda";
   const outro = achados.find((a) => a.pos > primeiro.pos && a.forte && base(a.tipo) !== base(bruto));
-  return { bruto, forte: primeiro.forte, corte: outro ? outro.pos : null };
+  return { bruto, forte: primeiro.forte, frase: primeiro.frase, corte: outro ? outro.pos : null };
 }
 
 // ---------- 4. Cliente / fornecedor ----------
@@ -325,6 +343,11 @@ function extrairPessoa(tok: string[], tipo: TipoBruto | null): { tokens: string[
       let ini = verbo;
       while (ini > 0 && verbo - ini < 3 && /^[a-z]+$/.test(n(tok, ini - 1)) && !PARA_NO_NOME.has(n(tok, ini - 1)) && !PALAVRAS_GATILHO.has(n(tok, ini - 1))) {
         ini--;
+      }
+      // "um cliente pegou", "a freguesa levou": cliente sem nome sai da frase, sem virar contraparte.
+      if (ini < verbo && tok.slice(ini, verbo).every((t) => CLIENTE_GENERICO.has(semAcento(t)))) {
+        while (ini > 0 && ARTIGO_GENERICO.has(n(tok, ini - 1))) ini--;
+        return { tokens: [...tok.slice(0, ini), ...tok.slice(verbo)], nome: null };
       }
       if (ini < verbo) return recortar(ini, verbo, ini);
     }
@@ -556,7 +579,29 @@ const TIPO_FINAL: Record<string, TipoMovimentacao> = {
   compra: "entrada",
   perda: "saida_perda",
   despesa: "despesa",
+  producao: "producao",
 };
+
+/** "dei entrada de 10 pães" sem valor é entrada direta; com valor, compra. */
+const ENTRADA_DIRETA = new Set(["entrada de", "deu entrada", "dei entrada", "demos entrada", "deu entrada de", "dei entrada de", "demos entrada de"]);
+
+/**
+ * Produção e entrada direta não pedem valor. "Adicionei/coloquei" com valor e sem
+ * "sem custo" é compra ("coloquei 10 kg de farinha por 50 reais"); "dei entrada"
+ * ou "repus" sem valor (ou "sem custo") é ajuste de estoque.
+ */
+function decidirProducao(d: Deteccao, tok: string[], temValor: boolean): { bruto: TipoBruto | null; modoProducao: ModoProducao | null } {
+  const norm = tok.map(semAcento);
+  const semCusto = norm.some((_, i) => confere(norm, i, ["sem", "custo"]) || confere(norm, i, ["de", "graca"]));
+  if (d.bruto === "producao") return { bruto: "producao", modoProducao: "fabricacao" };
+  if (d.bruto === "ajuste") {
+    return !temValor || semCusto ? { bruto: "producao", modoProducao: "ajuste" } : { bruto: "compra", modoProducao: null };
+  }
+  if (d.bruto === "compra" && (semCusto || (!temValor && ENTRADA_DIRETA.has(d.frase ?? "")))) {
+    return { bruto: "producao", modoProducao: "ajuste" };
+  }
+  return { bruto: d.bruto, modoProducao: null };
+}
 
 export function interpretarLocal(texto: string, contexto?: ContextoNegocio | null): Interpretacao {
   const original = texto.trim().slice(0, 500);
@@ -566,6 +611,7 @@ export function interpretarLocal(texto: string, contexto?: ContextoNegocio | nul
   const fiado = extrairFiado(comValores);
   const comMarcadores = fiado.tokens;
   const deteccao = detectarTipo(comMarcadores);
+  const { bruto, modoProducao } = decidirProducao(deteccao, comMarcadores, valores.length > 0);
   let trabalho = comMarcadores;
   if (deteccao.corte !== null) {
     trabalho = trabalho.slice(0, deteccao.corte);
@@ -574,8 +620,8 @@ export function interpretarLocal(texto: string, contexto?: ContextoNegocio | nul
   const normTudo = trabalho.map(semAcento);
   const despesaCat = categoriaDespesa(normTudo);
 
-  const pessoa = extrairPessoa(trabalho, deteccao.bruto);
-  const saidaSemVenda = deteccao.bruto === "perda" || deteccao.bruto === "sinistro";
+  const pessoa = extrairPessoa(trabalho, bruto);
+  const saidaSemVenda = bruto === "perda" || bruto === "sinistro";
   const limpos = limpar(pessoa.tokens, saidaSemVenda);
 
   // Itens e valores
@@ -618,7 +664,7 @@ export function interpretarLocal(texto: string, contexto?: ContextoNegocio | nul
 
   let casados = 0;
   let ambiguos = 0;
-  const explicito = deteccao.bruto !== null;
+  const explicito = bruto !== null;
   const lidos = brutos.map((b) => ({ b, casamento: indice.length ? casarItem(b.nome, indice) : null }));
   // Palavra solta que não é item do estoque nem tem quantidade é ruído: "bom dia" sem
   // verbo; "a loja" em "roubaram a loja"; "troco" em "perdi 50 reais de troco".
@@ -663,7 +709,7 @@ export function interpretarLocal(texto: string, contexto?: ContextoNegocio | nul
   const temItens = itens.length > 0;
   const todosInsumo =
     temItens && itens.every((i) => itensCtx.find((c) => c.nome === i.nome_canonico)?.categoria === "insumo");
-  switch (deteccao.bruto) {
+  switch (bruto) {
     case "pagamento":
       tipo = despesaCat || !temItens ? "despesa" : "entrada";
       break;
@@ -678,14 +724,23 @@ export function interpretarLocal(texto: string, contexto?: ContextoNegocio | nul
       tipo = temItens ? "saida_perda" : "despesa";
       break;
     default:
-      tipo = TIPO_FINAL[deteccao.bruto];
+      tipo = TIPO_FINAL[bruto];
   }
   // "Anota pro João 2 pães": sem verbo, o fiado define que é venda.
-  if (fiado.ativo && (deteccao.bruto === null || deteccao.bruto === "recebimento") && temItens) tipo = "saida_venda";
+  if (fiado.ativo && (bruto === null || bruto === "recebimento") && temItens) tipo = "saida_venda";
   // Compra de gás, sacolas... que não estão no estoque é despesa.
   if (tipo === "entrada" && despesaCat && temItens && casados === 0) tipo = "despesa";
   // "Perdi 50 reais": perda sem mercadoria é saída de dinheiro.
   if (tipo === "saida_perda" && !temItens && totalOperacao !== null) tipo = "despesa";
+
+  // Produção não mexe no caixa: valor dito (se houver) não vale.
+  if (tipo === "producao") {
+    totalOperacao = null;
+    itens.forEach((i) => {
+      i.valor_total_mencionado = null;
+      i.valor_unitario_mencionado = null;
+    });
+  }
 
   let categoria: string | null = null;
   let itensFinais = itens;
@@ -725,6 +780,7 @@ export function interpretarLocal(texto: string, contexto?: ContextoNegocio | nul
     categoria_despesa: categoria,
     // Fiado só existe em venda ("comprei fiado" do fornecedor fica de fora).
     fiado: fiado.ativo && tipo === "saida_venda",
+    modo_producao: tipo === "producao" ? modoProducao ?? "fabricacao" : null,
   };
   return {
     ...resultado,

@@ -61,8 +61,11 @@ function Mudancas({ mudancas, negocio }: { mudancas: MudancaDisponibilidade[]; n
       {mudancas.slice(0, MAX_MUDANCAS).map((m) => {
         const subiu = m.depois > m.antes;
         return (
-          <li key={m.itemId} className="flex items-center gap-2 text-xs">
-            <span className="min-w-0 flex-1 truncate text-zinc-700">{negocio.itens.find((i) => i.id === m.itemId)?.nome ?? m.nome}</span>
+          <li key={m.prontos ? `${m.itemId}-prontos` : m.itemId} className="flex items-center gap-2 text-xs">
+            <span className="min-w-0 flex-1 truncate text-zinc-700">
+              {negocio.itens.find((i) => i.id === m.itemId)?.nome ?? m.nome}
+              {m.prontos && <span className="text-zinc-400"> · prontos</span>}
+            </span>
             <span className="num text-zinc-400">{quantidade(m.antes, m.unidade)}</span>
             <ArrowRight className="size-3 shrink-0 text-zinc-400" aria-label="para" />
             <span className={`num font-medium ${subiu ? "text-emerald-700" : "text-red-700"}`}>{quantidade(m.depois, m.unidade)}</span>
@@ -178,7 +181,9 @@ export function CardEntendi({ resultado, negocio, aoFechar, aoDesfazer, aoReapli
       ? { texto: `+${moeda(transacao.valor)} no caixa`, cor: "text-emerald-700" }
       : transacao.tipo === "perda"
         ? { texto: `Prejuízo de ${moeda(transacao.valor)} (caixa sem movimento)`, cor: "text-red-700" }
-        : { texto: `−${moeda(transacao.valor)} do caixa`, cor: "text-red-700" };
+        : transacao.tipo === "producao"
+          ? { texto: "Sem movimento (só estoque)", cor: "text-zinc-500" }
+          : { texto: `−${moeda(transacao.valor)} do caixa`, cor: "text-red-700" };
   const custoPendente = pendentes.some((p) => p.origem === "venda");
   const lucro = transacao.tipo === "venda" && transacao.custoEstimado !== undefined ? transacao.valor - transacao.custoEstimado : null;
   const rotuloTipo =
@@ -262,13 +267,15 @@ export function CardEntendi({ resultado, negocio, aoFechar, aoDesfazer, aoReapli
               )}
             </li>
           )}
-          <li className="flex items-center justify-between bg-zinc-50 px-3 py-2 text-sm">
-            <span className="font-medium text-zinc-700">Total</span>
-            <span className={`num font-medium ${visual.cor}`}>
-              {visual.sinal}
-              {moeda(transacao.valor)}
-            </span>
-          </li>
+          {transacao.tipo !== "producao" && (
+            <li className="flex items-center justify-between bg-zinc-50 px-3 py-2 text-sm">
+              <span className="font-medium text-zinc-700">Total</span>
+              <span className={`num font-medium ${visual.cor}`}>
+                {visual.sinal}
+                {moeda(transacao.valor)}
+              </span>
+            </li>
+          )}
         </ul>
 
         {editando && (
